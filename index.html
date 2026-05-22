@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroGlide — Cybernetic Hand Gesture Mouse</title>
+  <meta name="description" content="Control your mouse cursor using hand gestures in real-time via MediaPipe Hands." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <header class="header">
+    <div class="header-logo">
+      <div class="logo-icon">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <path d="M14 2L26 8V20L14 26L2 20V8L14 2Z" stroke="url(#hg)" stroke-width="1.5" fill="none"/>
+          <circle cx="14" cy="14" r="4" fill="url(#hg)"/>
+          <defs>
+            <linearGradient id="hg" x1="2" y1="2" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#818cf8"/>
+              <stop offset="100%" stop-color="#06b6d4"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div class="logo-text">
+        <span class="logo-name">AeroGlide</span>
+        <span class="logo-tag">Gesture Control System v1.0</span>
+      </div>
+    </div>
+    <div class="header-status">
+      <div class="status-badge" id="camera-status-badge">
+        <span class="status-dot" id="camera-dot"></span>
+        <span id="camera-status-text">Initializing…</span>
+      </div>
+      <div class="status-badge" id="bridge-status-badge">
+        <span class="status-dot" id="bridge-dot"></span>
+        <span id="bridge-status-text">Bridge Offline</span>
+      </div>
+      <div class="fps-counter">
+        <span class="fps-label">FPS</span>
+        <span class="fps-value" id="fps-value">--</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-layout">
+    <!-- LEFT PANEL -->
+    <aside class="left-panel">
+      <!-- Camera Card -->
+      <div class="card camera-card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+            Live Camera Feed
+          </h2>
+          <div class="gesture-badge" id="gesture-badge">
+            <span id="gesture-label">No Hand</span>
+          </div>
+        </div>
+        <div class="camera-viewport">
+          <video id="webcam-video" autoplay playsinline muted></video>
+          <canvas id="overlay-canvas"></canvas>
+          <div class="camera-overlay-info">
+            <div class="overlay-item">
+              <span class="oi-label">Hands</span>
+              <span class="oi-value" id="hand-count">0</span>
+            </div>
+            <div class="overlay-item">
+              <span class="oi-label">Mode</span>
+              <span class="oi-value" id="tracking-state">OFF</span>
+            </div>
+          </div>
+          <div class="scan-line" id="scan-line"></div>
+        </div>
+      </div>
+
+      <!-- Gesture Guide -->
+      <div class="card gesture-legend-card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+            Gesture Guide
+          </h2>
+        </div>
+        <div class="gesture-list">
+          <div class="gesture-item"><div class="gesture-icon">☝️</div><div class="gesture-info"><span class="gesture-name">Move Cursor</span><span class="gesture-desc">Index finger up</span></div><div class="gesture-indicator" id="gi-move"></div></div>
+          <div class="gesture-item"><div class="gesture-icon">🤏</div><div class="gesture-info"><span class="gesture-name">Left Click</span><span class="gesture-desc">Pinch Index + Thumb</span></div><div class="gesture-indicator" id="gi-click"></div></div>
+          <div class="gesture-item"><div class="gesture-icon">🖐️</div><div class="gesture-info"><span class="gesture-name">Right Click</span><span class="gesture-desc">Pinch Middle + Thumb</span></div><div class="gesture-indicator" id="gi-rightclick"></div></div>
+          <div class="gesture-item"><div class="gesture-icon">🤘</div><div class="gesture-info"><span class="gesture-name">Scroll</span><span class="gesture-desc">Pinch Ring + Thumb, move</span></div><div class="gesture-indicator" id="gi-scroll"></div></div>
+          <div class="gesture-item"><div class="gesture-icon">✊</div><div class="gesture-info"><span class="gesture-name">Pause</span><span class="gesture-desc">Closed fist</span></div><div class="gesture-indicator" id="gi-pause"></div></div>
+        </div>
+      </div>
+
+      <!-- Settings Card -->
+      <div class="card settings-card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+            Settings
+          </h2>
+        </div>
+        <div class="settings-list">
+          <div class="setting-row">
+            <label for="sensitivity-slider" class="setting-label">Sensitivity</label>
+            <div class="slider-wrap">
+              <input type="range" id="sensitivity-slider" class="slider" min="0.5" max="3" step="0.1" value="1.5" />
+              <span class="slider-val" id="sensitivity-val">1.5×</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label for="smoothing-slider" class="setting-label">Smoothing</label>
+            <div class="slider-wrap">
+              <input type="range" id="smoothing-slider" class="slider" min="0.05" max="0.9" step="0.05" value="0.3" />
+              <span class="slider-val" id="smoothing-val">0.30</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label for="pinch-slider" class="setting-label">Click Threshold</label>
+            <div class="slider-wrap">
+              <input type="range" id="pinch-slider" class="slider" min="0.02" max="0.15" step="0.005" value="0.07" />
+              <span class="slider-val" id="pinch-val">0.070</span>
+            </div>
+          </div>
+        </div>
+        <div class="bridge-section">
+          <div class="bridge-header">
+            <span class="bridge-title">Desktop Bridge (Python)</span>
+            <label class="toggle-switch" for="bridge-toggle">
+              <input type="checkbox" id="bridge-toggle" />
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            </label>
+          </div>
+          <div class="bridge-url-row">
+            <label class="setting-label" style="white-space:nowrap;">ws://</label>
+            <input type="text" id="bridge-url-input" class="text-input" value="localhost:8080" />
+          </div>
+          <div class="bridge-log" id="bridge-log">
+            <div class="log-entry log-info">Bridge disconnected. Toggle above to connect.</div>
+          </div>
+          <details class="bridge-setup">
+            <summary class="setup-summary">▶ Setup Instructions</summary>
+            <div class="setup-content">
+              <p>Install & run in terminal:</p>
+              <div class="code-block">pip install pyautogui websockets</div>
+              <div class="code-block">python bridge.py</div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT PANEL: Sandbox -->
+    <section class="right-panel">
+      <div class="card sandbox-card">
+        <div class="card-header sandbox-header">
+          <h2 class="card-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            Interactive Sandbox
+          </h2>
+          <div class="sandbox-controls">
+            <button class="sandbox-btn" id="reset-sandbox-btn">⟳ Reset</button>
+            <button class="sandbox-btn" id="add-bubbles-btn">＋ Targets</button>
+          </div>
+        </div>
+        <div class="sandbox-area" id="sandbox-area">
+          <!-- Custom cursor -->
+          <div class="hand-cursor" id="hand-cursor">
+            <div class="cursor-ring outer-ring"></div>
+            <div class="cursor-ring inner-ring"></div>
+            <div class="cursor-dot"></div>
+          </div>
+
+          <!-- Score -->
+          <div class="sandbox-score">
+            <div class="score-item"><span class="score-label">Score</span><span class="score-value" id="score-value">0</span></div>
+            <div class="score-item"><span class="score-label">Clicks</span><span class="score-value" id="clicks-value">0</span></div>
+          </div>
+
+          <!-- Draggable panels -->
+          <div class="sandbox-panel draggable-panel" id="panel-1" style="left:4%;top:10%;">
+            <div class="panel-titlebar">
+              <div class="panel-dots"><span class="pdot red"></span><span class="pdot yellow"></span><span class="pdot green"></span></div>
+              <span class="panel-title">System Status</span>
+            </div>
+            <div class="panel-body">
+              <div class="stat-row"><span>CPU</span><div class="mini-bar"><div class="mini-fill" style="width:72%"></div></div><span>72%</span></div>
+              <div class="stat-row"><span>RAM</span><div class="mini-bar"><div class="mini-fill" style="width:45%"></div></div><span>45%</span></div>
+              <div class="stat-row"><span>NET</span><div class="mini-bar"><div class="mini-fill cyan" style="width:88%"></div></div><span>88%</span></div>
+            </div>
+          </div>
+
+          <div class="sandbox-panel draggable-panel" id="panel-2" style="right:4%;top:10%;">
+            <div class="panel-titlebar">
+              <div class="panel-dots"><span class="pdot red"></span><span class="pdot yellow"></span><span class="pdot green"></span></div>
+              <span class="panel-title">Quick Actions</span>
+            </div>
+            <div class="panel-body">
+              <div class="action-grid">
+                <button class="action-btn" onclick="sandboxActionClick(this,'Launch')">🚀 Launch</button>
+                <button class="action-btn" onclick="sandboxActionClick(this,'Settings')">⚙️ Settings</button>
+                <button class="action-btn" onclick="sandboxActionClick(this,'Files')">📁 Files</button>
+                <button class="action-btn" onclick="sandboxActionClick(this,'Network')">🌐 Network</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sandbox-panel draggable-panel" id="panel-3" style="left:4%;bottom:4%;">
+            <div class="panel-titlebar">
+              <div class="panel-dots"><span class="pdot red"></span><span class="pdot yellow"></span><span class="pdot green"></span></div>
+              <span class="panel-title">Notifications</span>
+            </div>
+            <div class="panel-body scrollable-panel-body" id="notifications-list">
+              <div class="notif-item">🚀 Gesture engine initialized</div>
+              <div class="notif-item">📡 MediaPipe model loaded</div>
+              <div class="notif-item">👁️ Camera stream active</div>
+              <div class="notif-item">🖐️ Waiting for hand input…</div>
+              <div class="notif-item">⚙️ System ready</div>
+              <div class="notif-item">🎯 Try popping the bubbles!</div>
+            </div>
+          </div>
+
+          <div id="bubbles-container"></div>
+          <div id="ripples-container"></div>
+
+          <div class="no-hand-overlay" id="no-hand-overlay">
+            <div class="no-hand-content">
+              <div class="hand-icon-anim">🖐️</div>
+              <p>Show your hand to the camera</p>
+              <p class="no-hand-sub">Hold up your hand in front of the webcam to begin</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
